@@ -637,8 +637,8 @@ public class EsurfService extends Service {
             .setSmallIcon(smallIcon())
             .setColor(0xFF00A67E)
             .setLargeIcon(android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.ic_logo))
-            .setContentTitle((text.indexOf("已认证") >= 0 || text.indexOf("已连接") >= 0) ? "天翼 · 已连接"
-                             : text.indexOf("失败") >= 0 ? "天翼 · 认证失败" : "天翼")
+            .setContentTitle((text.indexOf("已认证") >= 0 || text.indexOf("已连接") >= 0) ? "飞翼 · 已连接"
+                             : text.indexOf("失败") >= 0 ? "飞翼 · 认证失败" : "飞翼")
             .setContentText(((text.indexOf("已认证") >= 0 || text.indexOf("已连接") >= 0) ? "✅ " + text
                              : text.indexOf("失败") >= 0 ? "❌ " + text : text)
                              + (running ? "   ↓" + down + "  ↑" + up + "  " + ping : ""))
