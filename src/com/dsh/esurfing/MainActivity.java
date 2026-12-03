@@ -893,6 +893,10 @@ public class MainActivity extends Activity {
         }
 
         String l = EsurfService.dump();
+        if (l.length() == 0 && !run) {
+            l = "已停止，运行日志与掉线次数已清空";
+            if (!l.equals(logView.getText().toString())) logView.setText(l);
+        }
         if (l.length() > 0 && !l.equals(logView.getText().toString())) {
             final boolean follow = followTail;
             logView.setText(l);

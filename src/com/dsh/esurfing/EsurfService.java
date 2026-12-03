@@ -734,6 +734,21 @@ public class EsurfService extends Service {
         applyWifiBinding(false);
         running = false;
         status = "已停止";
+        // 关闭应用时清空运行日志与掉线统计
+        synchronized (EsurfService.class) { LOG.clear(); }
+        dropCount = 0;
+        lastDropTs = 0;
+        sessionRx = 0;
+        sessionTx = 0;
+        down = "0 B/s";
+        up = "0 B/s";
+        ping = "-- ms";
+        wifiName = "";
+        lastProbe = "";
+        try {
+            getSharedPreferences("esurf", MODE_PRIVATE).edit()
+                .putInt("dropCount", 0).putLong("lastDrop", 0).apply();
+        } catch (Throwable t) { }
         super.onDestroy();
     }
 
