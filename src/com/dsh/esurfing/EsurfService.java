@@ -602,11 +602,23 @@ public class EsurfService extends Service {
     @Override public void onTaskRemoved(Intent root) {
         super.onTaskRemoved(root);
         try {
+            // 用户从最近任务划掉：日志与统计归零（后台继续保活）
+            synchronized (EsurfService.class) { LOG.clear(); }
+            dropCount = 0;
+            lastDropTs = 0;
+            sessionRx = 0;
+            sessionTx = 0;
+            down = "0 B/s";
+            up = "0 B/s";
+            ping = "-- ms";
+            getSharedPreferences("esurf", MODE_PRIVATE).edit()
+                .putInt("dropCount", 0).putLong("lastDrop", 0).apply();
+
             if (getSharedPreferences("esurf", MODE_PRIVATE).getBoolean("shouldRun", false)) {
-                log("[守护] 任务被划掉，尝试保活");
+                log("[守护] 任务被划掉，统计已归零，后台继续保活");
                 startAll();
                 KeepAliveJob.schedule(this);
-        AlarmWake.schedule(this);
+                AlarmWake.schedule(this);
             }
         } catch (Throwable t) { }
     }
