@@ -1,0 +1,8 @@
+*.apk
+*.p12
+*.keystore
+build/
+out/
+dex/
+b/
+.gradle/
