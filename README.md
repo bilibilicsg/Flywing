@@ -65,7 +65,8 @@ libesurf.so（上游 C 引擎，编译自 ESurfingClient-CVersion）
 # 产物：Feiyi.apk
 ```
 
-`libs/arm64-v8a/` 内置引擎与依赖链（libcurl / openssl / nghttp2 …），来自 Termux 的 aarch64 构建。
+`libs/arm64-v8a/` 只保留三个文件：`libesurf.so`（静态链接了精简版 libcurl）、`libssl.so.3`、`libcrypto.so.3`。
+安装包约 3.3 MB。
 
 ## 已知限制
 

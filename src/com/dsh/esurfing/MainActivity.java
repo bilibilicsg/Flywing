@@ -242,8 +242,15 @@ public class MainActivity extends Activity {
         body.addView(go);
 
         // ---------- 账号卡 ----------
-        // ---------- 设置卡：网络绑定 / 高级设置 / 关于 ----------
+        // ---------- 设置卡 ----------
         LinearLayout settings = card(body);
+        TextView setTitle = new TextView(this);
+        setTitle.setText("设置");
+        setTitle.setTextSize(16);
+        setTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        setTitle.setTextColor(TEXT);
+        setTitle.setPadding(0, 0, 0, dp(2));
+        settings.addView(setTitle);
 
         LinearLayout wBody = sectionBody(settings);
         sectionHeader(settings, "网络绑定", wBody);
@@ -309,8 +316,6 @@ public class MainActivity extends Activity {
                 getSharedPreferences("esurf", MODE_PRIVATE).edit().putBoolean("bind", checked).apply();
             }
         });
-
-        divider(settings);
 
         LinearLayout advBody = sectionBody(settings);
         sectionHeader(settings, "高级设置", advBody);
