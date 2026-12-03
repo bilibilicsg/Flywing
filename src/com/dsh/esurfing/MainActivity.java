@@ -714,7 +714,7 @@ public class MainActivity extends Activity {
         e.apply();
     }
 
-    private static final String PROJECT_URL = "https://github.com/bilibilicsg/feiyi";   // TODO: 换成你的仓库
+    private static final String PROJECT_URL = "https://github.com/bilibilicsg/Flywing";   // TODO: 换成你的仓库
     private static final String UPSTREAM_URL = "https://github.com/BadGhost520/ESurfingClient-CVersion";
     private static final String ANDROID_URL = "https://github.com/anshenglv/ESurfingClient-CVersion-Android-APK";
 
@@ -1015,7 +1015,7 @@ public class MainActivity extends Activity {
     }
 
     private void checkUpdate() {
-        final String repo = "bilibilicsg/feiyi";   // TODO: 换成你的 GitHub 仓库 owner/repo
+        final String repo = "bilibilicsg/Flywing";   // TODO: 换成你的 GitHub 仓库 owner/repo
         Toast.makeText(this, "正在检查…", Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             public void run() {
