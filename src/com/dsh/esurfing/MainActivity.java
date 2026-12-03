@@ -725,7 +725,7 @@ public class MainActivity extends Activity {
     private void showAboutDialog() {
         String text = "Flywing " + verName() + "\n\n"
             + "【Flywing是什么】\n"
-            + "面向广东飞翼校园网的安卓客户端。把开源认证引擎内置进 App，用原生界面完成一键认证、"
+            + "面向广东天翼校园网的安卓客户端。把开源认证引擎内置进 App，用原生界面完成一键认证、"
             + "后台保活、掉线自动重连，并显示实时网速、延迟与当前 Wi-Fi。\n\n"
             + "【它是怎么工作的】\n"
             + "1. 点登录后启动前台服务，把内置引擎加载到同一进程\n"
