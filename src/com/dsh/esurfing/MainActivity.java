@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
         head.addView(headLeft, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView title = new TextView(this);
-        title.setText("Flywing");
+        title.setText("天翼");
         title.setTextSize(26);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(TEXT);
@@ -192,7 +192,7 @@ public class MainActivity extends Activity {
         TextView onbTip = new TextView(this);
         onbTip.setTextSize(11);
         onbTip.setTextColor(SUB);
-        onbTip.setText("按顺序点右边按钮，缺哪项就补哪项，全部完成后Flywing才能稳定保持在线。");
+        onbTip.setText("按顺序点右边按钮，缺哪项就补哪项，全部完成后天翼才能稳定保持在线。");
         onbTip.setPadding(0, dp(4), 0, dp(2));
         onbBody.addView(onbTip);
 
@@ -201,7 +201,7 @@ public class MainActivity extends Activity {
         permLocBtn = permRow(onbBody, "② 允许定位",
                 "安卓 10 以上读 Wi-Fi 名称必须给定位，用于「只在指定 Wi-Fi 下认证」。点「授权」→ 选「允许」。");
         permBattBtn = permRow(onbBody, "③ 电池优化设为「不受限制」",
-                "点「去设置」→ 找到Flywing → 选「无限制/不限制」，否则锁屏后会被系统冻结掉线。");
+                "点「去设置」→ 找到天翼 → 选「无限制/不限制」，否则锁屏后会被系统冻结掉线。");
         acctRowBtn = permRow(onbBody, "④ 填写账号密码",
                 "点「去填写」输入校园网账号、密码，选择认证通道后保存。");
 
@@ -244,16 +244,14 @@ public class MainActivity extends Activity {
         // ---------- 账号卡 ----------
         // ---------- 设置卡 ----------
         LinearLayout settings = card(body);
-        TextView setTitle = new TextView(this);
-        setTitle.setText("设置");
-        setTitle.setTextSize(16);
-        setTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        setTitle.setTextColor(TEXT);
-        setTitle.setPadding(0, 0, 0, dp(2));
-        settings.addView(setTitle);
+        LinearLayout settingsBody = new LinearLayout(this);
+        settingsBody.setOrientation(LinearLayout.VERTICAL);
+        settingsBody.setVisibility(View.GONE);
+        settings.addView(settingsBody);
+        sectionHeader(settings, "设置", settingsBody);
 
-        LinearLayout wBody = sectionBody(settings);
-        sectionHeader(settings, "网络绑定", wBody);
+        LinearLayout wBody = sectionBody(settingsBody);
+        sectionHeader(settingsBody, "网络绑定", wBody);
 
         forceWifi = new CheckBox(this);
         forceWifi.setText("认证请求强制走 Wi-Fi（不走移动数据）");
@@ -317,8 +315,9 @@ public class MainActivity extends Activity {
             }
         });
 
-        LinearLayout advBody = sectionBody(settings);
-        sectionHeader(settings, "高级设置", advBody);
+        divider(settingsBody);
+        LinearLayout advBody = sectionBody(settingsBody);
+        sectionHeader(settingsBody, "高级设置", advBody);
 
         probeLabel = new TextView(this);
         probeLabel.setTextSize(13);
