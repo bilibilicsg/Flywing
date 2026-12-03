@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
         head.addView(headLeft, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView title = new TextView(this);
-        title.setText("飞翼");
+        title.setText("Flywing");
         title.setTextSize(26);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(TEXT);
@@ -192,7 +192,7 @@ public class MainActivity extends Activity {
         TextView onbTip = new TextView(this);
         onbTip.setTextSize(11);
         onbTip.setTextColor(SUB);
-        onbTip.setText("按顺序点右边按钮，缺哪项就补哪项，全部完成后飞翼才能稳定保持在线。");
+        onbTip.setText("按顺序点右边按钮，缺哪项就补哪项，全部完成后Flywing才能稳定保持在线。");
         onbTip.setPadding(0, dp(4), 0, dp(2));
         onbBody.addView(onbTip);
 
@@ -201,7 +201,7 @@ public class MainActivity extends Activity {
         permLocBtn = permRow(onbBody, "② 允许定位",
                 "安卓 10 以上读 Wi-Fi 名称必须给定位，用于「只在指定 Wi-Fi 下认证」。点「授权」→ 选「允许」。");
         permBattBtn = permRow(onbBody, "③ 电池优化设为「不受限制」",
-                "点「去设置」→ 找到飞翼 → 选「无限制/不限制」，否则锁屏后会被系统冻结掉线。");
+                "点「去设置」→ 找到Flywing → 选「无限制/不限制」，否则锁屏后会被系统冻结掉线。");
         acctRowBtn = permRow(onbBody, "④ 填写账号密码",
                 "点「去填写」输入校园网账号、密码，选择认证通道后保存。");
 
@@ -396,7 +396,7 @@ public class MainActivity extends Activity {
         aboutRow.setGravity(Gravity.CENTER_VERTICAL);
         aboutRow.setPadding(0, dp(12), 0, dp(4));
         TextView aboutT = new TextView(this);
-        aboutT.setText("关于飞翼");
+        aboutT.setText("关于 Flywing");
         aboutT.setTextSize(15);
         aboutT.setTypeface(Typeface.DEFAULT_BOLD);
         aboutT.setTextColor(TEXT);
@@ -511,7 +511,7 @@ public class MainActivity extends Activity {
             p.edit().putBoolean("permIntro", true).apply();
             new android.app.AlertDialog.Builder(this)
                 .setTitle("首次使用说明")
-                .setMessage("飞翼需要三项系统授权才能稳定工作：\n\n"
+                .setMessage("Flywing需要三项系统授权才能稳定工作：\n\n"
                         + "1. 定位 —— 安卓 10 以上读 Wi-Fi 名称必须给，用于「只在指定 Wi-Fi 下认证」\n"
                         + "2. 通知 —— 把认证状态、网速显示在通知栏\n"
                         + "3. 电池优化豁免 —— 防止后台被系统冻结导致静默掉线\n\n"
@@ -719,8 +719,8 @@ public class MainActivity extends Activity {
     private static final String ANDROID_URL = "https://github.com/anshenglv/ESurfingClient-CVersion-Android-APK";
 
     private void showAboutDialog() {
-        String text = "飞翼 " + verName() + "\n\n"
-            + "【飞翼是什么】\n"
+        String text = "Flywing " + verName() + "\n\n"
+            + "【Flywing是什么】\n"
             + "面向广东天翼校园网的安卓客户端。把开源认证引擎内置进 App，用原生界面完成一键认证、"
             + "后台保活、掉线自动重连，并显示实时网速、延迟与当前 Wi-Fi。\n\n"
             + "【它是怎么工作的】\n"
@@ -748,7 +748,7 @@ public class MainActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.addView(tv);
         new android.app.AlertDialog.Builder(this)
-            .setTitle("关于飞翼")
+            .setTitle("关于 Flywing")
             .setView(sv)
             .setPositiveButton("知道了", null)
             .show();
@@ -939,7 +939,7 @@ public class MainActivity extends Activity {
 
     private void diagnostics() {
         StringBuilder b = new StringBuilder();
-        b.append("飞翼 ").append(verName()).append(" 诊断\n");
+        b.append("Flywing ").append(verName()).append(" 诊断\n");
         b.append("设备: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n");
         b.append("系统: Android ").append(Build.VERSION.RELEASE)
          .append(" (SDK ").append(Build.VERSION.SDK_INT).append(")\n");
