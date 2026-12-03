@@ -113,9 +113,13 @@ public class EsurfService extends Service {
             f.addAction(Intent.ACTION_USER_PRESENT);
             registerReceiver(screenRx, f);
         } catch (Throwable t) { }
+        // 每次启动都从零开始统计（旧的掉线次数/流量不带到本次会话）
         SharedPreferences sp0 = getSharedPreferences("esurf", MODE_PRIVATE);
-        dropCount = sp0.getInt("dropCount", 0);
-        lastDropTs = sp0.getLong("lastDrop", 0);
+        dropCount = 0;
+        lastDropTs = 0;
+        sessionRx = 0;
+        sessionTx = 0;
+        sp0.edit().putInt("dropCount", 0).putLong("lastDrop", 0).apply();
         KeepAliveJob.schedule(this);
         AlarmWake.schedule(this);
         startNetWatch();
