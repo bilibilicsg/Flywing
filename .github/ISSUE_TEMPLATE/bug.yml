@@ -1,0 +1,36 @@
+name: 问题反馈
+description: 认证失败、掉线、闪退等
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先在 App 内点「一键诊断」，把复制出来的内容粘贴到最后一栏，能省一半沟通。
+  - type: input
+    id: school
+    attributes:
+      label: 学校 / 地区
+      placeholder: 例如：广东某学院
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 手机型号 / 系统版本
+      placeholder: 例如：Redmi K70 / HyperOS 2.0 (Android 15)
+    validations:
+      required: true
+  - type: textarea
+    id: desc
+    attributes:
+      label: 现象描述
+      placeholder: 什么时候开始的、做了什么操作、能否稳定复现
+    validations:
+      required: true
+  - type: textarea
+    id: diag
+    attributes:
+      label: 诊断信息（App 内「一键诊断」复制）
+      render: text
+    validations:
+      required: true
