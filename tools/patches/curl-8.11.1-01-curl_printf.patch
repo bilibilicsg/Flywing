@@ -1,0 +1,33 @@
+curl 8.11.1 交叉编译补丁 1/2：去掉 lib/curl_printf.h 里 CURL_TEMP_PRINTF 的硬 #error
+
+适用：curl-8.11.1 源码，必须在 ./configure 之前打
+用法：patch -p1 -d curl-8.11.1 < tools/patches/curl-8.11.1-01-curl_printf.patch
+
+背景
+----
+curl 8.11.1 的 include/curl/mprintf.h 在文件末尾会 #undef CURL_TEMP_PRINTF
+（它自己会在前面按编译器能力给出 __attribute__((format(printf, ...))) 兜底），
+而 lib/curl_printf.h 用 #ifndef CURL_TEMP_PRINTF 判断，一旦这个宏已被 undef
+就直接 #error "CURL_TEMP_PRINTF must be set before including curl/mprintf.h"。
+
+在 aarch64-linux-android + Termux clang 的组合下，lib 内部分 .c 的包含顺序会
+先拉到 curl/mprintf.h，于是这个 #error 被触发，编译直接中断（与本项目无关的
+上游头文件问题，不是我们的代码写错了）。
+
+本补丁把 #error 换成与 mprintf.h 兜底分支等价的空宏定义。这样即使先包含了
+别的 curl 头文件，再包含 curl_printf.h 也能正常编译；printf 格式检查仍在
+mprintf.h 那一层生效。
+
+diff 内容
+--------
+--- a/lib/curl_printf.h
++++ b/lib/curl_printf.h
+@@ -30,7 +30,7 @@
+  */
+ 
+ #ifndef CURL_TEMP_PRINTF
+-#error "CURL_TEMP_PRINTF must be set before including curl/mprintf.h"
++#define CURL_TEMP_PRINTF(fmt, args)
+ #endif
+ 
+ #include <curl/mprintf.h>

@@ -1,51 +1,176 @@
+# 打包流水线：推 tag（如 v7.3）时出 APK 并上传 GitHub Release；也可手动触发。
+#
+# 与 build.sh 的对应关系（build.sh 里都是 ${VAR:-默认值}，这里全部显式传入）：
+#   JDK          ← actions/setup-java 的 JAVA_HOME
+#   AAPT2        ← build-tools r34 的 aapt2
+#   ANDROID_JAR  ← Android SDK Platform 34 的 android.jar
+#   R8           ← build-tools r34 的 lib/d8.jar（build.sh 用 java -cp 跑 D8）
+#   APKSIG       ← build-tools r34 的 lib/apksigner.jar
+#   KEYSTORE     ← 默认 release.p12（本 workflow 生成/还原）
+#   PASS         ← 由本 workflow 生成或取自 secret
+#
+# 几个关键决定：
+# 1) 不重编 native：libs/arm64-v8a/ 里的 libesurf.so / libssl.so.3 / libcrypto.so.3
+#    是提交进仓库的现成产物。需要升级 curl 或重编引擎时，在本地跑
+#    tools/build-curl.sh（见 README「如何复现 native 引擎」），提交 .so 即可。
+# 2) 工具版本全部钉死：build-tools r34 + platform 34 的官方 zip，不用 apt（Ubuntu
+#    源里没有 aapt2）、也不用 maven-metadata 的 latest（R8 大版本升级会改 CLI）。
+# 3) 版本号从 tag 推导：v7.3 → versionName=7.3、versionCode=70300。
+#    aapt2 的 --version-code 只接受整数，不能直接塞 "7.3"。
+# 4) 签名：仓库 secret 有 KEYSTORE_BASE64 + KEYSTORE_PASS 就用正式证书（别名需为
+#    feiyi，Sign.java 里写死）；没有就临时生成一次性证书，保证 tag 也能出包，
+#    但产物不能覆盖安装正式签名版本。
+
 name: Build APK
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: '版本名（不带 v，如 7.3.1）；留空则用 dev-<sha>'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+    timeout-minutes: 20
 
-      - uses: actions/setup-java@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Install tools
+      - name: Install Android build tools
         run: |
+          set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq aapt2 unzip
-          R8=$(curl -s https://maven.google.com/com/android/tools/r8/maven-metadata.xml | grep -o '<release>[^<]*' | cut -d'>' -f2)
-          curl -sL -o tools/r8.jar "https://maven.google.com/com/android/tools/r8/${R8}/r8-${R8}.jar"
-          curl -sL -o tools/apksig.jar "https://maven.google.com/com/android/tools/build/apksig/8.5.2/apksig-8.5.2.jar"
-          curl -sL -o platform.zip "https://dl.google.com/android/repository/platform-34_r02.zip"
-          unzip -q platform.zip -d platform
-          cp $(find platform -name android.jar | head -1) android.jar
-          cp "$(command -v aapt2)" aapt2
+          sudo apt-get install -y -qq unzip curl
 
-      - name: Keystore
-        run: |
-          keytool -genkeypair -keystore release.p12 -storetype PKCS12 \
-            -storepass buildpass -keypass buildpass -alias feiyi \
-            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Feiyi"
+          # build-tools r34（linux-x86_64）：aapt2 + lib/d8.jar + lib/apksigner.jar
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/build-tools.zip" \
+            https://dl.google.com/android/repository/build-tools_r34-linux.zip
+          unzip -q "$RUNNER_TEMP/build-tools.zip" -d "$RUNNER_TEMP/android"
 
-      - name: Build
+          # Android SDK Platform 34：SDK 仓库里这个包的归档名是 platform-34-ext7_r03.zip
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/platform.zip" \
+            https://dl.google.com/android/repository/platform-34-ext7_r03.zip
+          unzip -q "$RUNNER_TEMP/platform.zip" -d "$RUNNER_TEMP/android"
+
+          AAPT2="$(find "$RUNNER_TEMP/android" -type f -name aapt2 | head -1)"
+          ANDROID_JAR="$(find "$RUNNER_TEMP/android" -type f -name android.jar | head -1)"
+          R8="$(find "$RUNNER_TEMP/android" -type f -name d8.jar | head -1)"
+          APKSIG="$(find "$RUNNER_TEMP/android" -type f -name apksigner.jar | head -1)"
+
+          for f in "$AAPT2" "$ANDROID_JAR" "$R8" "$APKSIG"; do
+            if [ -z "$f" ] || [ ! -f "$f" ]; then
+              echo "::error::下载的 Android 工具归档内容不符合预期，缺少 $f"
+              exit 1
+            fi
+          done
+          chmod +x "$AAPT2"
+
+          {
+            echo "AAPT2=$AAPT2"
+            echo "ANDROID_JAR=$ANDROID_JAR"
+            echo "R8=$R8"
+            echo "APKSIG=$APKSIG"
+          } >> "$GITHUB_ENV"
+
+          echo "aapt2       : $AAPT2"
+          echo "android.jar : $ANDROID_JAR"
+          echo "d8          : $R8"
+          echo "apksigner   : $APKSIG"
+
+      - name: Resolve version from tag
+        env:
+          DISPATCH_VERSION: ${{ inputs.version }}
         run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            VN="${GITHUB_REF_NAME#v}"
+          elif [ -n "${DISPATCH_VERSION:-}" ]; then
+            VN="$DISPATCH_VERSION"
+          else
+            VN="dev-${GITHUB_SHA::7}"
+          fi
+
+          # aapt2 --version-code 只收整数：7.3 → 70300，7.3.1 → 70301
+          VC="$(printf '%s' "$VN" | awk -F'[.+-]' '{
+                m=$1+0; n=$2+0; p=$3+0;
+                c=m*10000+n*100+p;
+                if (c<1) c=1;
+                if (c>2100000000) c=2100000000;
+                print c
+              }')"
+
+          {
+            echo "VN=$VN"
+            echo "VC=$VC"
+          } >> "$GITHUB_ENV"
+          echo "versionName=$VN  versionCode=$VC"
+
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > release.p12
+            # Sign.java 里别名写死为 feiyi，这里提前给出明确报错
+            keytool -list -keystore release.p12 -storepass "$KEYSTORE_PASS" -alias feiyi > /dev/null
+            echo "PASS=$KEYSTORE_PASS" >> "$GITHUB_ENV"
+            echo "使用仓库 secret 里的正式签名证书（alias=feiyi）"
+          else
+            TMP_PASS="ci-$GITHUB_RUN_ID"
+            keytool -genkeypair -keystore release.p12 -storetype PKCS12 \
+              -storepass "$TMP_PASS" -keypass "$TMP_PASS" -alias feiyi \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Flywing CI"
+            echo "PASS=$TMP_PASS" >> "$GITHUB_ENV"
+            echo "::warning::未配置 KEYSTORE_BASE64 secret，本次用一次性签名证书；产物无法覆盖安装正式版"
+          fi
+
+      - name: Build APK
+        run: |
+          set -euo pipefail
           chmod +x build.sh
-          JDK="$JAVA_HOME" AAPT2=./aapt2 ANDROID_JAR=./android.jar PASS=buildpass ./build.sh "${GITHUB_REF_NAME#v}" "${GITHUB_REF_NAME#v}"
+          JDK="$JAVA_HOME" ./build.sh "$VC" "$VN"
+          mv Feiyi.apk "Flywing-${VN}.apk"
+          ls -l "Flywing-${VN}.apk"
 
-      - uses: actions/upload-artifact@v4
+      - name: Inspect APK
+        run: |
+          set -euo pipefail
+          unzip -l "Flywing-${VN}.apk"
+          unzip -l "Flywing-${VN}.apk" | grep -q 'lib/arm64-v8a/libesurf.so' \
+            || { echo "::error::APK 里缺少 lib/arm64-v8a/libesurf.so"; exit 1; }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: Feiyi-apk
-          path: Feiyi.apk
+          name: Flywing-apk
+          path: Flywing-*.apk
+          if-no-files-found: error
 
-      - name: Release
+      - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: Feiyi.apk
+          files: Flywing-*.apk
+          generate_release_notes: true
+          fail_on_unmatched_files: true

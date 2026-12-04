@@ -1,0 +1,37 @@
+curl 8.11.1 交叉编译补丁 2/2：给生成的 lib/curl_config.h 补 CURL_OFF_T_C 宏
+
+适用：curl-8.11.1 源码，必须在 ./configure 之后打（curl_config.h 是 configure
+      按探测结果生成的，源码包里没有这个文件）
+用法：patch -p1 -d curl-8.11.1 < tools/patches/curl-8.11.1-02-curl_config-off_t.patch
+
+背景
+----
+libcurl 内部大量使用 CURL_OFF_T_C(123) 这类宏来声明 curl_off_t 常量，正常由
+configure/autoheader 写进 lib/curl_config.h。但在 aarch64-linux-android +
+Termux clang 的交叉配置下，configure 没有生成这个宏（检测 curl_off_t 的
+可用性时结果与预期不符），编译时报 "CURL_OFF_T_C undeclared"。
+
+Android 26+ 的 aarch64 上 curl_off_t 就是 64 位 long long，所以补上
+    #define CURL_OFF_T_C(X) (X ## LL)
+即可。这个补丁追加在 curl_config.h 末尾，幂等（已存在时不重复追加，
+tools/build-curl.sh 会先 grep 再 patch）。
+
+注意
+----
+curl_config.h 的内容取决于 configure 的探测结果。如果你换了 sysroot/API 级别，
+补丁的上下文（文件末尾的 ssize_t 段）可能对不上；tools/build-curl.sh 在
+patch 失败时会退化为直接追加同样的宏，并给出警告。
+
+diff 内容
+--------
+--- a/lib/curl_config.h
++++ b/lib/curl_config.h
+@@ -1021,3 +1021,8 @@
+ 
+ /* the signed version of size_t */
+ /* #undef ssize_t */
++
++/* added for android build */
++#ifndef CURL_OFF_T_C
++#define CURL_OFF_T_C(X) (X ## LL)
++#endif
