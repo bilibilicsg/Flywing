@@ -27,6 +27,8 @@ import java.util.LinkedList;
 
 public class EsurfService extends Service {
     static final String CH = "esurf6";
+    // 两次快速重认证的最短间隔，避免连续失败时连环重启引擎
+    private static final long FAST_RESTART_GAP_MS = 10000L;
     public static volatile String status = "未运行";
     public static volatile String down = "0 B/s";
     public static volatile String up = "0 B/s";
@@ -49,6 +51,10 @@ public class EsurfService extends Service {
     private volatile boolean stop = true;
     private Thread worker, statsThread, watchThread, probeThread, tailThread;
     private volatile long lastProbeTs = 0;
+    private volatile boolean fastRestart = false;      // 探测判定掉线：不等引擎登出重试，直接起新会话
+    private volatile boolean fastRestarting = false;   // 快速重启进行中（此时不再触发探测/二次重启）
+    private volatile long lastFastRestartTs = 0;       // 上次快速重启的时间戳
+    private volatile int probeFailStreak = 0;          // 连续探测失败次数（退避用）
     private int iconId = -1;
 
     private static boolean libLoaded = false;
@@ -200,6 +206,11 @@ public class EsurfService extends Service {
                     Thread.sleep(10000);
                     continue;
                 }
+                // 掉线快速重认证：探测线程置位后，这里不等引擎的 term.cgi 登出重试
+                if (fastRestart) {
+                    doFastRestart(dir);
+                    continue;
+                }
                 int st = nativeStatus();
                 if (st == 0) {
                     status = "认证中…";
@@ -222,6 +233,46 @@ public class EsurfService extends Service {
     private void stopEngine(String why) {
         log("[引擎] " + why + "，停止当前会话");
         try { if (libLoaded) stopNative(); } catch (Throwable t) { }
+    }
+
+    /**
+     * 掉线快速重认证。
+     * 引擎 stopNative() 是异步的：它置退出标志并起一个分离线程做收尾
+     * （先尝试 term.cgi 登出，失败时 15 秒超时 x 最多 5 次，最坏约 75 秒）。
+     * 这里不等它走完登出重试，而是短 sleep 轮询 nativeStatus()，一旦回到 0
+     * （已停稳、可被 startNative() 接受）就立刻起新会话；引擎 refresh_states()
+     * 会换新身份重新认证。最多等 5 秒，超时也强启一次。
+     * 注意：nativeStatus()==2 表示「正在退出」，此时 startNative() 会返回 0，
+     * 所以不能把 !=1 当成已停止。
+     */
+    private void doFastRestart(File dir) {
+        fastRestart = false;
+        fastRestarting = true;
+        long t0 = System.currentTimeMillis();
+        lastFastRestartTs = t0;
+        try {
+            log("[引擎] 掉线快速重认证");
+            boolean ready = false;
+            // 短 sleep 轮询，最长等 5 秒
+            while (!stop) {
+                int st = -1;
+                try { st = nativeStatus(); } catch (Throwable t) { }
+                if (st == 0) { ready = true; break; }
+                if (System.currentTimeMillis() - t0 >= 5000L) break;
+                try { Thread.sleep(100); } catch (InterruptedException e) { return; }
+            }
+            if (stop) return;
+            if (!ready) log("[引擎] 引擎退出超时，强制重启");
+            status = "认证中…";
+            push(status);
+            int r = startNative(dir.getAbsolutePath());
+            running = r == 1;
+            long cost = System.currentTimeMillis() - t0;
+            if (r == 1) log("[引擎] 快速重启成功，用时 " + cost + " ms");
+            else log("[引擎] 快速重启结果=" + r + "（引擎仍在退出，待其停稳后自动重启）");
+        } finally {
+            fastRestarting = false;
+        }
     }
 
     // ---------------- 日志尾随 ----------------
@@ -412,20 +463,38 @@ public class EsurfService extends Service {
         }
     }
 
+    // 连续失败退避：2s → 4s → 8s → 16s → 封顶 30s；成功一次立即复位
+    private long probeThrottleMs() {
+        int n = probeFailStreak;
+        if (n <= 0) return 2000L;
+        long d = 2000L << Math.min(n - 1, 4);
+        return d > 30000L ? 30000L : d;
+    }
+
     private void triggerProbe() {
-        if (!running) return;
+        if (!running || fastRestart || fastRestarting) return;
         long now = System.currentTimeMillis();
-        if (now - lastProbeTs < 5000) return;
+        if (now - lastProbeTs < probeThrottleMs()) return;
         lastProbeTs = now;
         newThread("probe", new Runnable() {
             public void run() {
-                if (!probeOnce()) {
+                if (probeOnce()) {
+                    probeFailStreak = 0;   // 成功一次立即复位退避
+                } else {
+                    probeFailStreak++;
                     dropCount++;
                     lastDropTs = System.currentTimeMillis();
                     getSharedPreferences("esurf", MODE_PRIVATE).edit()
                         .putInt("dropCount", dropCount).putLong("lastDrop", lastDropTs).apply();
-                    log("[探测] 被踢下线（" + lastProbe + "），重新认证");
-                    stopEngine("探测到掉线");
+                    log("[探测] 被踢下线（" + lastProbe + "）");
+                    long t = System.currentTimeMillis();
+                    if (t - lastFastRestartTs < FAST_RESTART_GAP_MS) {
+                        log("[引擎] 刚重启过引擎，等待其自行恢复");
+                        return;
+                    }
+                    log("[探测] 触发快速重认证");
+                    stopEngine("探测到掉线");   // 立即返回，引擎在后台异步退出
+                    fastRestart = true;         // 置位后由 loop() 轮询到可启动状态再 startNative()
                 }
             }
         }).start();
@@ -439,6 +508,7 @@ public class EsurfService extends Service {
             if (tick * 1000 >= probeIntervalMs()) {
                 tick = 0;
                 if (running && getSharedPreferences("esurf", MODE_PRIVATE).getBoolean("shouldRun", false)) {
+                    // 周期探测按用户设置的间隔强制触发一次；事件触发的探测才受退避节流
                     lastProbeTs = 0;
                     triggerProbe();
                 }

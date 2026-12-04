@@ -1,4 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_bg">#FFFFFF</color>
+
+    <!-- 飞翼 · 浅色配色（深色在 res/values-night/colors.xml，同名覆盖） -->
+    <color name="bg">#F2F4F7</color>
+    <color name="card">#FFFFFF</color>
+    <color name="text">#111418</color>
+    <color name="sub">#6B7280</color>
+    <color name="divider">#EDEFF2</color>
+    <color name="soft">#F3F4F6</color>
+    <color name="primary">#00A67E</color>
+    <color name="green_dark">#00805F</color>
+    <color name="green_bg">#E3F6F0</color>
+    <color name="danger">#E5484D</color>
+    <color name="bad_bg">#FEE2E2</color>
+    <color name="bad_text">#B91C1C</color>
+    <color name="log_text">#374151</color>
+    <color name="status_bar">#FFFFFF</color>
+    <color name="nav_bar">#FFFFFF</color>
 </resources>
