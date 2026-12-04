@@ -32,6 +32,10 @@ on:
         description: '版本名（不带 v，如 7.3.1）；留空则用 dev-<sha>'
         required: false
         default: ''
+      publish:
+        description: '构建后发布到 Release（仅在从 tag 触发时生效）'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -168,7 +172,9 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
+        # 默认只做构建校验，不覆盖 Release 资产；
+        # 需要发布时手动运行 workflow 并勾选 publish，且必须从 tag 触发
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: Flywing-*.apk

@@ -170,6 +170,12 @@ tools/                   pack.py、Sign.java、build-curl.sh、patches/
 - [ESurfingClient-CVersion](https://github.com/BadGhost520/ESurfingClient-CVersion) —— 认证引擎与协议实现
 - [ESurfingClient-CVersion-Android-APK](https://github.com/anshenglv/ESurfingClient-CVersion-Android-APK) —— JNI 集成与网络绑定思路参考
 
+## 构建与发布约定
+
+- 打 tag 会触发 CI **构建并校验** APK，但**不会**自动覆盖 Release 资产（避免签名/内容被意外替换）
+- 需要由 CI 发布时：在 Actions 里手动运行 `Build APK`，勾选 `publish`，并从对应 tag 触发
+- 正式签名证书通过仓库 Secrets `KEYSTORE_BASE64` / `KEYSTORE_PASS` 注入（别名 `feiyi`），务必保证与本地一致，否则用户无法覆盖安装
+
 ## 协议
 
 [Apache-2.0](LICENSE)
